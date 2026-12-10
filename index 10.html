@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LabSim — 1–11 сынып виртуалды зертханасы</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .tab-active { background-color: #0f172a; color: #ffffff; }
+    .grade-active { background-color: #2563eb; color: #ffffff; border-color: #2563eb; box-shadow: 0 2px 6px rgba(37,99,235,0.28); }
+    .lab-card-active { border-color: #2563eb; background-color: #eff6ff; box-shadow: 0 0 0 1px #2563eb; }
+    input[type="range"] { accent-color: #2563eb; }
+    @keyframes dropFall {
+      0% { transform: translateY(0) scale(0.9); opacity: 1; }
+      80% { transform: translateY(58px) scale(1); opacity: 1; }
+      100% { transform: translateY(68px) scale(1.4); opacity: 0; }
+    }
+    .drop-anim { animation: dropFall 0.65s ease-in forwards; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Top Navbar (Clean: Зертхана & Журнал only) -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="flask-conical" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-extrabold tracking-tight text-slate-900">LabSim</h1>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">1–11 сынып</span>
+          </div>
+          <p class="text-xs text-slate-500 hidden sm:block">Оқушыларға арналған интерактивті виртуалды зертхана</p>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+        <button id="nav-lab" class="px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition tab-active flex items-center gap-1.5">
+          <i data-lucide="microscope" class="w-4 h-4"></i>
+          <span>Зертхана</span>
+        </button>
+        <button id="nav-journal" class="px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5">
+          <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+          <span>Журнал</span>
+          <span id="journal-badge" class="ml-0.5 px-1.5 py-0.2 text-[11px] rounded-full bg-blue-600 text-white">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toast-text">Сақталды</span>
+  </div>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- ==================== VIEW 1: LAB ==================== -->
+    <section id="view-lab" class="space-y-5">
+
+      <!-- Step 1: Grade Selector (1-11) -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center">1</span>
+            <h2 class="text-sm font-bold text-slate-900">Сыныпты таңдаңыз</h2>
+          </div>
+          <span id="grade-level-hint" class="text-xs font-medium text-slate-500">8-сынып • Физика, Химия, Биология</span>
+        </div>
+        <div id="grade-bar" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- Step 2: Labs for Selected Grade -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center gap-2 mb-3">
+          <span class="w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center">2</span>
+          <h2 class="text-sm font-bold text-slate-900">Зертханалық жұмысты таңдаңыз</h2>
+        </div>
+        <div id="lab-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+
+      <!-- Step 3: Active Simulator Workspace -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-100">
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="active-lab-subj" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-700">Физика</span>
+              <span id="active-lab-grade" class="text-xs font-semibold text-slate-500">8-сынып</span>
+            </div>
+            <h3 id="active-lab-title" class="text-lg font-extrabold text-slate-900 mt-1">Ом заңы және электр тізбегі</h3>
+            <p id="active-lab-goal" class="text-xs text-slate-500 mt-0.5">Кернеу мен кедергіні өзгертіп, ток күшін тәжірибе арқылы анықтау</p>
+          </div>
+          <button id="record-active-btn" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold transition flex items-center gap-2 shadow-sm">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>Нәтижені журналға жазу</span>
+          </button>
+        </div>
+
+        <!-- ENGINE 1: CIRCUIT (Physics / Electricity) -->
+        <div id="engine-circuit" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-7 flex flex-col">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-600">Тұрақты ток тізбегі</span>
+              <button id="phys-switch-btn" class="px-3 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition flex items-center gap-1.5">
+                <i data-lucide="power" class="w-3.5 h-3.5"></i>
+                <span id="phys-switch-label">Кілт: ҚОСУЛЫ</span>
+              </button>
+            </div>
+            <div class="relative bg-slate-900 rounded-xl overflow-hidden border border-slate-800 h-72">
+              <canvas id="phys-canvas" class="w-full h-full block"></canvas>
+            </div>
+            <div class="grid grid-cols-3 gap-3 mt-3">
+              <div class="bg-blue-50 border border-blue-100 rounded-xl p-2.5 text-center">
+                <div class="text-[11px] font-semibold text-blue-600 uppercase">Ток күші (I)</div>
+                <div id="phys-out-i" class="text-lg font-extrabold text-slate-900">0.30 А</div>
+              </div>
+              <div class="bg-amber-50 border border-amber-100 rounded-xl p-2.5 text-center">
+                <div class="text-[11px] font-semibold text-amber-700 uppercase">Қуат (P)</div>
+                <div id="phys-out-p" class="text-lg font-extrabold text-slate-900">1.80 Вт</div>
+              </div>
+              <div class="bg-slate-100 border border-slate-200 rounded-xl p-2.5 text-center">
+                <div class="text-[11px] font-semibold text-slate-600 uppercase">ПӘК / Формула</div>
+                <div id="phys-out-formula" class="text-xs font-bold text-slate-800 mt-1">I = U / R</div>
+              </div>
+            </div>
+          </div>
+          <div class="lg:col-span-5 space-y-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <h4 class="text-sm font-bold text-slate-800">Басқару параметрлері</h4>
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1">
+                <label for="phys-u">Кернеу көзі (U)</label>
+                <span id="phys-u-val" class="text-blue-700 font-bold">6.0 В</span>
+              </div>
+              <input id="phys-u" type="range" min="1.5" max="12" step="0.5" value="6" class="w-full cursor-pointer" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1">
+                <label for="phys-r">Кедергі (R)</label>
+                <span id="phys-r-val" class="text-blue-700 font-bold">20 Ом</span>
+              </div>
+              <input id="phys-r" type="range" min="5" max="100" step="5" value="20" class="w-full cursor-pointer" />
+            </div>
+            <div id="circuit-hint" class="p-3 bg-white rounded-xl border border-slate-200 text-xs text-slate-600 leading-relaxed"></div>
+          </div>
+        </div>
+
+        <!-- ENGINE 2: CHEMISTRY (pH / Solutions / Mixtures) -->
+        <div id="engine-chem" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-7 flex flex-col">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-600">Химиялық колба және pH индикаторы</span>
+              <span id="chem-env-badge" class="px-3 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700">Қышқылдық орта</span>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-5 flex flex-col items-center justify-center h-72">
+              <div class="w-7 h-7 rounded-full bg-slate-200 border border-slate-300 flex items-center justify-center">
+                <i data-lucide="pipette" class="w-3.5 h-3.5 text-slate-700"></i>
+              </div>
+              <div id="chem-drop" class="w-2.5 h-2.5 rounded-full bg-purple-500 opacity-0 pointer-events-none"></div>
+              <svg viewBox="0 0 180 180" class="w-36 h-36">
+                <defs>
+                  <clipPath id="flaskClip">
+                    <path d="M72 20 L108 20 L108 60 L150 140 Q155 155 140 160 L40 160 Q25 155 30 140 L72 60 Z" />
+                  </clipPath>
+                </defs>
+                <rect id="chem-liquid" x="20" y="92" width="140" height="75" fill="#ef4444" fill-opacity="0.75" clip-path="url(#flaskClip)" class="transition-all duration-500" />
+                <path d="M72 20 L108 20 L108 60 L150 140 Q155 155 140 160 L40 160 Q25 155 30 140 L72 60 Z" fill="none" stroke="#334155" stroke-width="4" stroke-linejoin="round" />
+                <line x1="66" y1="20" x2="114" y2="20" stroke="#334155" stroke-width="4" stroke-linecap="round" />
+              </svg>
+              <div class="w-full max-w-sm mt-2">
+                <div class="h-2.5 rounded-full w-full relative" style="background: linear-gradient(to right, #dc2626, #f97316, #eab308, #22c55e, #06b6d4, #3b82f6, #7e22ce);">
+                  <div id="chem-ph-marker" class="w-3.5 h-3.5 bg-white border-2 border-slate-900 rounded-full absolute -top-0.5 -ml-1.5 transition-all duration-300 shadow" style="left: 14%;"></div>
+                </div>
+                <div class="flex justify-between text-[10px] font-semibold text-slate-500 mt-1">
+                  <span>0 (Қышқыл)</span><span>7 (Бейтарап)</span><span>14 (Сілті)</span>
+                </div>
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-3 mt-3">
+              <div class="bg-purple-50 border border-purple-100 rounded-xl p-2.5 text-center">
+                <div class="text-[11px] font-semibold text-purple-600 uppercase">pH мәні</div>
+                <div id="chem-out-ph" class="text-lg font-extrabold text-slate-900">1.5</div>
+              </div>
+              <div class="bg-slate-100 border border-slate-200 rounded-xl p-2.5 text-center">
+                <div class="text-[11px] font-semibold text-slate-600 uppercase">Түсі</div>
+                <div id="chem-out-color" class="text-sm font-bold text-slate-900 mt-0.5">Қызыл</div>
+              </div>
+              <div class="bg-slate-100 border border-slate-200 rounded-xl p-2.5 text-center">
+                <div class="text-[11px] font-semibold text-slate-600 uppercase">Ион балансы</div>
+                <div id="chem-out-eq" class="text-xs font-bold text-slate-800 mt-1">H⁺ басым</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 space-y-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <h4 class="text-sm font-bold text-slate-800">Реактивтер мен титрлеу</h4>
+            <div>
+              <label for="chem-solution" class="block text-xs font-semibold text-slate-700 mb-1">Ерітінді</label>
+              <select id="chem-solution" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm bg-white">
+                <option value="hcl">Тұз қышқылы (HCl) — pH 1.5</option>
+                <option value="vinegar">Сірке қышқылы — pH 3.0</option>
+                <option value="salt">Ас тұзы (NaCl) / Су — pH 7.0</option>
+                <option value="soda">Ас содасы (NaHCO₃) — pH 8.5</option>
+                <option value="naoh">Натрий гидроксиді (NaOH) — pH 13.0</option>
+              </select>
+            </div>
+            <div>
+              <label for="chem-indicator" class="block text-xs font-semibold text-slate-700 mb-1">Индикатор</label>
+              <select id="chem-indicator" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm bg-white">
+                <option value="universal">Әмбебап индикатор</option>
+                <option value="litmus">Лакмус</option>
+                <option value="phenol">Фенолфталеин</option>
+                <option value="methyl">Метилоранж</option>
+              </select>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1">
+                <label for="chem-titration">Қышқыл / Сілті қосу (Бейтараптау)</label>
+                <span id="chem-titration-val" class="text-purple-700 font-bold">0 мл</span>
+              </div>
+              <input id="chem-titration" type="range" min="-50" max="50" step="5" value="0" class="w-full cursor-pointer" />
+            </div>
+            <button id="chem-drop-btn" class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-1.5">
+              <i data-lucide="droplet" class="w-4 h-4"></i>
+              <span>Индикатор тамызу</span>
+            </button>
+            <div id="chem-hint" class="p-3 bg-white rounded-xl border border-slate-200 text-xs text-slate-600 leading-relaxed"></div>
+          </div>
+        </div>
+
+        <!-- ENGINE 3: BIOLOGY (Photosynthesis / Respiration / Plant Growth) -->
+        <div id="engine-bio" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-7 flex flex-col">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-600">Өсімдік және газ алмасу тәжірибесі</span>
+              <span id="bio-status-badge" class="px-3 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">Белсенді</span>
+            </div>
+            <div class="relative bg-slate-900 rounded-xl overflow-hidden border border-slate-800 h-72">
+              <canvas id="bio-canvas" class="w-full h-full block"></canvas>
+            </div>
+            <div class="grid grid-cols-3 gap-3 mt-3">
+              <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-2.5 text-center">
+                <div class="text-[11px] font-semibold text-emerald-700 uppercase">O₂ көпіршігі / мин</div>
+                <div id="bio-out-rate" class="text-lg font-extrabold text-slate-900">42</div>
+              </div>
+              <div class="bg-sky-50 border border-sky-100 rounded-xl p-2.5 text-center">
+                <div class="text-[11px] font-semibold text-sky-700 uppercase">Шектеуші фактор</div>
+                <div id="bio-out-limit" class="text-xs font-bold text-slate-900 mt-1">Теңгерімді</div>
+              </div>
+              <div class="bg-slate-100 border border-slate-200 rounded-xl p-2.5 text-center">
+                <div class="text-[11px] font-semibold text-slate-600 uppercase">Үрдіс</div>
+                <div class="text-xs font-bold text-slate-800 mt-1">CO₂ + H₂O → O₂</div>
+              </div>
+            </div>
+          </div>
+          <div class="lg:col-span-5 space-y-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <h4 class="text-sm font-bold text-slate-800">Орта факторларын реттеу</h4>
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1">
+                <label for="bio-light">Жарық қарқындылығы</label>
+                <span id="bio-light-val" class="text-emerald-700 font-bold">70%</span>
+              </div>
+              <input id="bio-light" type="range" min="0" max="100" step="5" value="70" class="w-full cursor-pointer" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1">
+                <label for="bio-co2">CO₂ / Су мөлшері</label>
+                <span id="bio-co2-val" class="text-emerald-700 font-bold">0.06%</span>
+              </div>
+              <input id="bio-co2" type="range" min="0.01" max="0.10" step="0.01" value="0.06" class="w-full cursor-pointer" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1">
+                <label for="bio-temp">Температура</label>
+                <span id="bio-temp-val" class="text-emerald-700 font-bold">25 °C</span>
+              </div>
+              <input id="bio-temp" type="range" min="5" max="45" step="1" value="25" class="w-full cursor-pointer" />
+            </div>
+            <div id="bio-hint" class="p-3 bg-white rounded-xl border border-slate-200 text-xs text-slate-600 leading-relaxed"></div>
+          </div>
+        </div>
+
+        <!-- ENGINE 4: MECHANICS (Spring / Pendulum / Density / Friction / Magnet) -->
+        <div id="engine-mech" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-7 flex flex-col">
+            <div class="flex items-center justify-between mb-2">
+              <span id="mech-subtitle" class="text-xs font-semibold text-slate-600">Механикалық модель</span>
+              <span id="mech-mode-badge" class="px-3 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Серіппе</span>
+            </div>
+            <div class="relative bg-slate-900 rounded-xl overflow-hidden border border-slate-800 h-72">
+              <canvas id="mech-canvas" class="w-full h-full block"></canvas>
+            </div>
+            <div class="grid grid-cols-3 gap-3 mt-3">
+              <div class="bg-blue-50 border border-blue-100 rounded-xl p-2.5 text-center">
+                <div id="mech-lbl-1" class="text-[11px] font-semibold text-blue-600 uppercase">Нәтиже 1</div>
+                <div id="mech-out-1" class="text-lg font-extrabold text-slate-900">0</div>
+              </div>
+              <div class="bg-amber-50 border border-amber-100 rounded-xl p-2.5 text-center">
+                <div id="mech-lbl-2" class="text-[11px] font-semibold text-amber-700 uppercase">Нәтиже 2</div>
+                <div id="mech-out-2" class="text-lg font-extrabold text-slate-900">0</div>
+              </div>
+              <div class="bg-slate-100 border border-slate-200 rounded-xl p-2.5 text-center">
+                <div class="text-[11px] font-semibold text-slate-600 uppercase">Формула</div>
+                <div id="mech-formula" class="text-xs font-bold text-slate-800 mt-1">F = k·x</div>
+              </div>
+            </div>
+          </div>
+          <div class="lg:col-span-5 space-y-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <h4 class="text-sm font-bold text-slate-800">Тәжірибе параметрлері</h4>
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1">
+                <label id="mech-p1-lbl" for="mech-p1">Жүк массасы (m)</label>
+                <span id="mech-p1-val" class="text-blue-700 font-bold">2 кг</span>
+              </div>
+              <input id="mech-p1" type="range" min="1" max="10" step="0.5" value="2" class="w-full cursor-pointer" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1">
+                <label id="mech-p2-lbl" for="mech-p2">Қатаңдық / Ұзындық</label>
+                <span id="mech-p2-val" class="text-blue-700 font-bold">100</span>
+              </div>
+              <input id="mech-p2" type="range" min="20" max="200" step="10" value="100" class="w-full cursor-pointer" />
+            </div>
+            <div id="mech-hint" class="p-3 bg-white rounded-xl border border-slate-200 text-xs text-slate-600 leading-relaxed"></div>
+          </div>
+        </div>
+
+        <!-- ENGINE 5: THERMO & MATTER (States of water / Gas laws / Heat) -->
+        <div id="engine-thermo" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-7 flex flex-col">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-600">Молекулалық-кинетикалық модель</span>
+              <span id="thermo-state-badge" class="px-3 py-0.5 rounded-full text-xs font-bold bg-sky-100 text-sky-800">Сұйық күй</span>
+            </div>
+            <div class="relative bg-slate-900 rounded-xl overflow-hidden border border-slate-800 h-72">
+              <canvas id="thermo-canvas" class="w-full h-full block"></canvas>
+            </div>
+            <div class="grid grid-cols-3 gap-3 mt-3">
+              <div class="bg-rose-50 border border-rose-100 rounded-xl p-2.5 text-center">
+                <div class="text-[11px] font-semibold text-rose-600 uppercase">Температура</div>
+                <div id="thermo-out-t" class="text-lg font-extrabold text-slate-900">25 °C</div>
+              </div>
+              <div class="bg-sky-50 border border-sky-100 rounded-xl p-2.5 text-center">
+                <div id="thermo-lbl-2" class="text-[11px] font-semibold text-sky-700 uppercase">Қысым / Жылу</div>
+                <div id="thermo-out-2" class="text-lg font-extrabold text-slate-900">101 кПа</div>
+              </div>
+              <div class="bg-slate-100 border border-slate-200 rounded-xl p-2.5 text-center">
+                <div class="text-[11px] font-semibold text-slate-600 uppercase">Күйі</div>
+                <div id="thermo-out-phase" class="text-xs font-bold text-slate-800 mt-1">Сұйық</div>
+              </div>
+            </div>
+          </div>
+          <div class="lg:col-span-5 space-y-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <h4 class="text-sm font-bold text-slate-800">Жылу мен көлемді реттеу</h4>
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1">
+                <label for="thermo-temp">Температура (T)</label>
+                <span id="thermo-temp-val" class="text-rose-600 font-bold">25 °C</span>
+              </div>
+              <input id="thermo-temp" type="range" min="-20" max="130" step="5" value="25" class="w-full cursor-pointer" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1">
+                <label for="thermo-vol">Ыдыс көлемі (V)</label>
+                <span id="thermo-vol-val" class="text-blue-700 font-bold">60%</span>
+              </div>
+              <input id="thermo-vol" type="range" min="30" max="100" step="5" value="60" class="w-full cursor-pointer" />
+            </div>
+            <div id="thermo-hint" class="p-3 bg-white rounded-xl border border-slate-200 text-xs text-slate-600 leading-relaxed"></div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: JOURNAL & QUIZ ==================== -->
+    <section id="view-journal" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Зертханалық бақылау журналы</h2>
+              <p class="text-xs text-slate-500">Барлық сыныптар бойынша тіркелген өлшемдер</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="export-csv-btn" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition flex items-center gap-1.5">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>CSV жүктеу</span>
+              </button>
+              <button id="clear-journal-btn" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition">
+                Тазалау
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500">
+                  <th class="py-2 pr-3 font-semibold">#</th>
+                  <th class="py-2 pr-3 font-semibold">Сынып / Пән</th>
+                  <th class="py-2 pr-3 font-semibold">Жұмыс және параметрлер</th>
+                  <th class="py-2 font-semibold">Нәтиже</th>
+                </tr>
+              </thead>
+              <tbody id="journal-tbody" class="divide-y divide-slate-100">
+                <tr>
+                  <td colspan="4" class="py-8 text-center text-slate-400 text-xs">Әзірге өлшем жазылмады. Зертхана бөлімінен «Нәтижені журналға жазу» батырмасын басыңыз.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+          <h3 class="text-sm font-bold text-slate-900 mb-1">Өлшемдер графигі I(U)</h3>
+          <p class="text-xs text-slate-500 mb-3">Электр тізбегі тәжірибелерінен алынған тәуелділік</p>
+          <div class="relative h-64 w-full">
+            <canvas id="journal-chart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Бекіту тесті</h3>
+            <p class="text-xs text-slate-500">Зертханалық жұмыстар бойынша өзіңді тексер</p>
+          </div>
+          <span id="quiz-score-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700">Ұпай: 0 / 3</span>
+        </div>
+        <div id="quiz-container" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ==================== 1-11 GRADE LABS CURRICULUM ====================
+    const LABS_BY_GRADE = {
+      1: [
+        { id: '1-water', subj: 'Дүниетану', badge: 'bg-sky-100 text-sky-700', title: 'Судың үш күйін бақылау', goal: 'Мұз, сұйық су және бу күйлерінің температураға тәуелділігін көру', engine: 'thermo', hint: 'Температураны 0°C-тан төмен (мұз) және 100°C-тан жоғары (бу) күйге ауыстырып бақылаңыз.' },
+        { id: '1-magnet', subj: 'Жаратылыстану', badge: 'bg-amber-100 text-amber-800', title: 'Магнит және күш әсері', goal: 'Күш шамасы мен арақашықтықтың дене қозғалысына әсерін бақылау', engine: 'mech', mechMode: 'spring', hint: 'Жүк массасын арттырған сайын серіппенің созылуын бақылаңыз.' }
+      ],
+      2: [
+        { id: '2-plant', subj: 'Жаратылыстану', badge: 'bg-emerald-100 text-emerald-700', title: 'Өсімдікке жарық пен судың әсері', goal: 'Жарық жетіспегенде өсімдіктің тіршілік үдерісі қалай өзгеретінін анықтау', engine: 'bio', hint: 'Жарық қарқындылығын 0%-дан 100%-ға дейін өзгертіп, оттегі көпіршіктерін салыстырыңыз.' },
+        { id: '2-air', subj: 'Жаратылыстану', badge: 'bg-sky-100 text-sky-700', title: 'Ауа мен жылудың қасиеті', goal: 'Қыздырған кезде ауа бөлшектерінің қозғалысын бақылау', engine: 'thermo', hint: 'Температураны көтергенде бөлшектердің жылдамдығы мен қысымның артуын көріңіз.' }
+      ],
+      3: [
+        { id: '3-mix', subj: 'Жаратылыстану', badge: 'bg-purple-100 text-purple-700', title: 'Суда еритін және ерімейтін заттар', goal: 'Қышқыл, тұз және сілтілі ерітінділердің индикатор түсін өзгертуін көру', engine: 'chem', hint: 'Ерітіндіні таңдап «Индикатор тамызу» батырмасын басыңыз.' },
+        { id: '3-pend', subj: 'Жаратылыстану', badge: 'bg-amber-100 text-amber-800', title: 'Денелердің тербелмелі қозғалысы', goal: 'Жіп ұзындығы мен жүк тербелісінің байланысын бақылау', engine: 'mech', mechMode: 'pendulum', hint: 'Ұзындықты өзгертіп, тербеліс периодының қалай өзгеретінін көріңіз.' }
+      ],
+      4: [
+        { id: '4-bulb', subj: 'Жаратылыстану', badge: 'bg-blue-100 text-blue-700', title: 'Қарапайым электр тізбегін құрастыру', goal: 'Батарея, кілт және шамды қосып шамның жануын бақылау', engine: 'circuit', hint: 'Кілтті қосып, кернеуді арттырғанда шамның жарықтығы қалай өзгеретінін бақылаңыз.' },
+        { id: '4-force', subj: 'Жаратылыстану', badge: 'bg-amber-100 text-amber-800', title: 'Күш және деформация', goal: 'Жүк ауырлаған сайын серіппенің ұзаруын өлшеу', engine: 'mech', mechMode: 'spring', hint: 'Массаны арттырып, ұзару шамасын журналға жазыңыз.' }
+      ],
+      5: [
+        { id: '5-temp', subj: 'Жаратылыстану', badge: 'bg-rose-100 text-rose-700', title: 'Температура және заттың күйлері', goal: 'Қатты, сұйық және газ күйіндегі бөлшектер қозғалысын салыстыру', engine: 'thermo', hint: 'Температураны -15°C, +25°C және +110°C мәндеріне қойып бақылаңыз.' },
+        { id: '5-ph', subj: 'Жаратылыстану', badge: 'bg-purple-100 text-purple-700', title: 'Тұрмыстық заттардың ортасын анықтау', goal: 'Сірке суы, таза су және сабын ерітіндісінің ортасын тексеру', engine: 'chem', hint: 'Әмбебап индикаторды таңдап, ерітінді түсін pH шкаласымен салыстырыңыз.' }
+      ],
+      6: [
+        { id: '6-photo', subj: 'Жаратылыстану', badge: 'bg-emerald-100 text-emerald-700', title: 'Жасыл өсімдіктердегі фотосинтез', goal: 'Жарық пен су температурасының оттегі бөлінуіне әсерін зерттеу', engine: 'bio', hint: 'Оңтайлы температураны (25°C) тауып, көпіршік санын журналға тіркеңіз.' },
+        { id: '6-density', subj: 'Жаратылыстану', badge: 'bg-amber-100 text-amber-800', title: 'Заттың тығыздығын анықтау', goal: 'Дененің массасы мен көлемі арқылы тығыздықты есептеу', engine: 'mech', mechMode: 'density', hint: 'Масса мен көлемді өзгертіп, ρ = m / V формуласын тексеріңіз.' }
+      ],
+      7: [
+        { id: '7-hooke', subj: 'Физика', badge: 'bg-blue-100 text-blue-700', title: 'Гук заңын зерттеу (Серіппе)', goal: 'Серпімділік күшінің серіппе ұзаруына тура пропорционалдығын тексеру', engine: 'mech', mechMode: 'spring', hint: 'Қатаңдық k тұрақты кезде массаны өзгертіп, F = k·x тәуелділігін жазыңыз.' },
+        { id: '7-chem-ind', subj: 'Химия', badge: 'bg-purple-100 text-purple-700', title: 'Индикаторлар көмегімен pH анықтау', goal: 'Лакмус, метилоранж және фенолфталеиннің түс өзгерісін зерттеу', engine: 'chem', hint: 'Бір ерітіндіге әртүрлі индикатор тамызып нәтижесін салыстырыңыз.' },
+        { id: '7-bio-fact', subj: 'Биология', badge: 'bg-emerald-100 text-emerald-700', title: 'Фотосинтезге әсер ететін факторлар', goal: 'Жарық пен CO₂ концентрациясының шектеуші рөлін анықтау', engine: 'bio', hint: 'CO₂ мөлшерін 0.01%-дан 0.08%-ға көтеріп өнімділікті бақылаңыз.' }
+      ],
+      8: [
+        { id: '8-ohm', subj: 'Физика', badge: 'bg-blue-100 text-blue-700', title: 'Тізбек бөлігі үшін Ом заңы', goal: 'Ток күшінің кернеуге және кедергіге тәуелділігін зерттеу', engine: 'circuit', hint: 'R = 20 Ом кезінде U-ды 3, 6, 9, 12 В етіп журналға жазып, графикті көріңіз.' },
+        { id: '8-heat', subj: 'Физика', badge: 'bg-rose-100 text-rose-700', title: 'Жылу алмасу және температура', goal: 'Қыздыру кезіндегі ішкі энергия мен бөлшек жылдамдығын бақылау', engine: 'thermo', hint: 'Температураны арттырып, қысым мен бөлшектердің кинетикалық энергиясын салыстырыңыз.' },
+        { id: '8-neut', subj: 'Химия', badge: 'bg-purple-100 text-purple-700', title: 'Бейтараптау реакциясы (Титрлеу)', goal: 'Қышқылға сілті қосу арқылы pH = 7 бейтарап ортаға жету', engine: 'chem', hint: 'HCl ерітіндісіне бейтараптау сырғытпасымен сілті қосып, pH 7.0-ге жеткізіңіз.' }
+      ],
+      9: [
+        { id: '9-pend', subj: 'Физика', badge: 'bg-blue-100 text-blue-700', title: 'Математикалық маятник тербелісі', goal: 'Тербеліс периодының маятник ұзындығына тәуелділігін анықтау', engine: 'mech', mechMode: 'pendulum', hint: 'Жіп ұзындығын L арттырғанда период T қалай өзгеретінін бақылаңыз.' },
+        { id: '9-power', subj: 'Физика', badge: 'bg-blue-100 text-blue-700', title: 'Электр тогының қуатын өлшеу', goal: 'P = U·I формуласы бойынша тұтынылатын қуатты есептеу', engine: 'circuit', hint: 'Кернеу мен кедергіні өзгертіп, шамның жарықтығы мен қуатын (Вт) тіркеңіз.' },
+        { id: '9-enz', subj: 'Биология', badge: 'bg-emerald-100 text-emerald-700', title: 'Фермент белсенділігіне температура әсері', goal: 'Жоғары температурада ферменттердің денатурациясын бақылау', engine: 'bio', hint: 'Температураны 25°C-тан 45°C-қа көтеріп, үрдістің күрт төмендеуін бақылаңыз.' }
+      ],
+      10: [
+        { id: '10-gas', subj: 'Физика', badge: 'bg-sky-100 text-sky-700', title: 'Идеал газ заңы (pV = νRT)', goal: 'Тұрақты температурада көлем мен қысымның кері пропорционалдығын зерттеу', engine: 'thermo', hint: 'Көлемді 100%-дан 30%-ға азайтып, қысымның қалай өсетінін журналға жазыңыз.' },
+        { id: '10-hydro', subj: 'Химия', badge: 'bg-purple-100 text-purple-700', title: 'Тұздар гидролизі және орта pH', goal: 'Әртүрлі тұз ерітінділерінің сутектік көрсеткішін анықтау', engine: 'chem', hint: 'Ас содасы мен ас тұзы ерітінділерінің pH айырмашылығын тексеріңіз.' },
+        { id: '10-bio', subj: 'Биология', badge: 'bg-emerald-100 text-emerald-700', title: 'Фотосинтездің шектеуші факторлары', goal: 'Блэкман заңы бойынша ең төменгі фактордың әсерін дәлелдеу', engine: 'bio', hint: 'Жарық 100% болса да, CO₂ 0.01% кезінде өнімділік неге шектелетінін тексеріңіз.' }
+      ],
+      11: [
+        { id: '11-eff', subj: 'Физика', badge: 'bg-blue-100 text-blue-700', title: 'Тұрақты ток көзінің қуаты мен ПӘК', goal: 'Жүктеме кедергісінің тізбек қуатына әсерін зерттеу', engine: 'circuit', hint: 'Кедергіні 5 Ом-нан 100 Ом-ға дейін өзгертіп қуатты салыстырыңыз.' },
+        { id: '11-buf', subj: 'Химия', badge: 'bg-purple-100 text-purple-700', title: 'Титрлеу қисығы және буферлік жүйе', goal: 'Күшті қышқыл мен сілтінің эквиваленттік нүктесін табу', engine: 'chem', hint: 'Фенолфталеин индикаторымен pH 8.2 шегіндегі түс өзгерісін тіркеңіз.' },
+        { id: '11-osc', subj: 'Физика', badge: 'bg-amber-100 text-amber-800', title: 'Еркін тербелістер жиілігі', goal: 'Жүйенің жиілігі мен периодын тәжірибеде анықтау', engine: 'mech', mechMode: 'pendulum', hint: 'Маятниктің тербеліс периодын өлшеп, жиілікті (ν = 1/T) есептеңіз.' }
+      ]
+    };
+
+    const GRADE_HINTS = {
+      1: '1-сынып • Дүниетану және Жаратылыстану негіздері',
+      2: '2-сынып • Жаратылыстану',
+      3: '3-сынып • Жаратылыстану',
+      4: '4-сынып • Жаратылыстану',
+      5: '5-сынып • Жаратылыстану',
+      6: '6-сынып • Жаратылыстану',
+      7: '7-сынып • Физика, Химия, Биология',
+      8: '8-сынып • Физика, Химия, Биология',
+      9: '9-сынып • Физика, Химия, Биология',
+      10: '10-сынып • Физика, Химия, Биология',
+      11: '11-сынып • Физика, Химия'
+    };
+
+    const SOLUTIONS = {
+      hcl:     { name: 'Тұз қышқылы (HCl)', basePh: 1.5 },
+      vinegar: { name: 'Сірке қышқылы', basePh: 3.0 },
+      salt:    { name: 'Ас тұзы (NaCl) / Су', basePh: 7.0 },
+      soda:    { name: 'Ас содасы (NaHCO₃)', basePh: 8.5 },
+      naoh:    { name: 'Натрий гидроксиді (NaOH)', basePh: 13.0 }
+    };
+
+    const QUIZ_DATA = [
+      {
+        id: 'q1',
+        q: 'Ом заңы бойынша кернеу тұрақты болғанда кедергіні 2 есе арттырсақ, ток күші қалай өзгереді?',
+        opts: ['2 есе артады', '2 есе кемиді', 'Өзгермейді'],
+        correct: 1
+      },
+      {
+        id: 'q2',
+        q: 'Фенолфталеин индикаторы сілтілік ортада (pH > 8.2) қандай түске боялады?',
+        opts: ['Таңқурай (малина) түсті', 'Түссіз қалады', 'Сары түсті'],
+        correct: 0
+      },
+      {
+        id: 'q3',
+        q: 'Идеал газ заңы бойынша тұрақты температурада ыдыс көлемін кішірейтсек, қысым қалай өзгереді?',
+        opts: ['Артады', 'Кемиді', 'Өзгермейді'],
+        correct: 0
+      }
+    ];
+
+    // ==================== STATE ====================
+    const state = {
+      activeTab: 'lab',
+      grade: 8,
+      activeLabId: '8-ohm',
+      phys: { u: 6.0, r: 20, closed: true },
+      chem: { solution: 'hcl', indicator: 'universal', titration: 0 },
+      bio: { light: 70, co2: 0.06, temp: 25 },
+      mech: { p1: 2, p2: 100 },
+      thermo: { temp: 25, vol: 60 },
+      journal: [],
+      quizAnswers: {}
+    };
+
+    // ==================== NAVIGATION & GRADE/LAB SELECTION ====================
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      ['lab', 'journal'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('nav-' + t);
+        if (t === tab) {
+          btn.classList.add('tab-active');
+          btn.classList.remove('text-slate-600');
+        } else {
+          btn.classList.remove('tab-active');
+          btn.classList.add('text-slate-600');
+        }
+      });
+      if (tab === 'journal') renderJournalChart();
+      if (tab === 'lab') resizeAllCanvases();
+    }
+
+    function renderGradeBar() {
+      const bar = document.getElementById('grade-bar');
+      bar.innerHTML = '';
+      for (let g = 1; g <= 11; g++) {
+        const btn = document.createElement('button');
+        btn.textContent = `${g}-сынып`;
+        btn.className = `px-3 py-1.5 rounded-xl border text-xs font-bold transition ${g === state.grade ? 'grade-active' : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-blue-400'}`;
+        btn.addEventListener('click', () => selectGrade(g));
+        bar.appendChild(btn);
+      }
+      document.getElementById('grade-level-hint').textContent = GRADE_HINTS[state.grade];
+    }
+
+    function selectGrade(g) {
+      state.grade = g;
+      const labs = LABS_BY_GRADE[g];
+      state.activeLabId = labs[0].id;
+      renderGradeBar();
+      renderLabList();
+      loadActiveLab();
+    }
+
+    function renderLabList() {
+      const list = document.getElementById('lab-list');
+      const labs = LABS_BY_GRADE[state.grade];
+      list.innerHTML = labs.map(lab => `
+        <button data-labid="${lab.id}" class="lab-select-btn p-3.5 rounded-xl border text-left transition flex flex-col justify-between ${lab.id === state.activeLabId ? 'lab-card-active' : 'bg-slate-50 border-slate-200 hover:border-blue-300'}">
+          <div>
+            <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${lab.badge}">${lab.subj}</span>
+            <div class="text-sm font-bold text-slate-900 mt-1.5">${lab.title}</div>
+          </div>
+          <div class="text-xs text-slate-500 mt-1 line-clamp-2">${lab.goal}</div>
+        </button>
+      `).join('');
+    }
+
+    function getActiveLab() {
+      return LABS_BY_GRADE[state.grade].find(l => l.id === state.activeLabId) || LABS_BY_GRADE[state.grade][0];
+    }
+
+    function loadActiveLab() {
+      const lab = getActiveLab();
+      document.getElementById('active-lab-subj').textContent = lab.subj;
+      document.getElementById('active-lab-subj').className = `px-2.5 py-0.5 rounded-full text-[11px] font-bold ${lab.badge}`;
+      document.getElementById('active-lab-grade').textContent = `${state.grade}-сынып`;
+      document.getElementById('active-lab-title').textContent = lab.title;
+      document.getElementById('active-lab-goal').textContent = lab.goal;
+
+      ['circuit', 'chem', 'bio', 'mech', 'thermo'].forEach(eng => {
+        document.getElementById('engine-' + eng).classList.toggle('hidden', eng !== lab.engine);
+      });
+
+      if (lab.engine === 'circuit') {
+        document.getElementById('circuit-hint').textContent = lab.hint;
+        updatePhysicsUI();
+      } else if (lab.engine === 'chem') {
+        document.getElementById('chem-hint').textContent = lab.hint;
+        updateChemUI();
+      } else if (lab.engine === 'bio') {
+        document.getElementById('bio-hint').textContent = lab.hint;
+        updateBioUI();
+      } else if (lab.engine === 'mech') {
+        document.getElementById('mech-hint').textContent = lab.hint;
+        configureMechEngine(lab.mechMode);
+      } else if (lab.engine === 'thermo') {
+        document.getElementById('thermo-hint').textContent = lab.hint;
+        initParticles();
+        updateThermoUI();
+      }
+      resizeAllCanvases();
+    }
+
+    function resizeCanvas(canvas) {
+      if (!canvas || !canvas.parentElement) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        canvas.width = rect.width;
+        canvas.height = rect.height;
+      }
+    }
+
+    function resizeAllCanvases() {
+      ['phys-canvas', 'bio-canvas', 'mech-canvas', 'thermo-canvas'].forEach(id => {
+        resizeCanvas(document.getElementById(id));
+      });
+    }
+
+    // ==================== ENGINE 1: CIRCUIT ====================
+    let electronOffset = 0;
+    function updatePhysicsUI() {
+      const { u, r, closed } = state.phys;
+      const i = closed ? (u / r) : 0;
+      const p = closed ? (u * i) : 0;
+      document.getElementById('phys-u-val').textContent = u.toFixed(1) + ' В';
+      document.getElementById('phys-r-val').textContent = r + ' Ом';
+      document.getElementById('phys-out-i').textContent = i.toFixed(2) + ' А';
+      document.getElementById('phys-out-p').textContent = p.toFixed(2) + ' Вт';
+
+      const swBtn = document.getElementById('phys-switch-btn');
+      const swLbl = document.getElementById('phys-switch-label');
+      if (closed) {
+        swBtn.className = 'px-3 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition flex items-center gap-1.5';
+        swLbl.textContent = 'Кілт: ҚОСУЛЫ';
+      } else {
+        swBtn.className = 'px-3 py-1 rounded-lg text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 transition flex items-center gap-1.5';
+        swLbl.textContent = 'Кілт: АЖЫРАТУЛЫ';
+      }
+    }
+
+    function drawPhysicsCanvas() {
+      const lab = getActiveLab();
+      if (state.activeTab !== 'lab' || lab.engine !== 'circuit') return;
+      const canvas = document.getElementById('phys-canvas');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      if (!w || !h) return;
+
+      ctx.clearRect(0, 0, w, h);
+      const padX = Math.max(55, w * 0.14), padY = Math.max(42, h * 0.18);
+      const x1 = padX, x2 = w - padX, y1 = padY, y2 = h - padY;
+      const midX = (x1 + x2) / 2, midY = (y1 + y2) / 2;
+
+      ctx.strokeStyle = state.phys.closed ? '#38bdf8' : '#475569';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+
+      const current = state.phys.closed ? (state.phys.u / state.phys.r) : 0;
+      if (current > 0) {
+        electronOffset = (electronOffset + Math.min(4.5, 0.5 + current * 2.2)) % 40;
+        const perim = 2 * ((x2 - x1) + (y2 - y1));
+        ctx.fillStyle = '#fde047';
+        for (let d = electronOffset; d < perim; d += 40) {
+          let ex, ey;
+          const topL = x2 - x1, rightL = y2 - y1;
+          if (d < topL) { ex = x1 + d; ey = y1; }
+          else if (d < topL + rightL) { ex = x2; ey = y1 + (d - topL); }
+          else if (d < 2 * topL + rightL) { ex = x2 - (d - topL - rightL); ey = y2; }
+          else { ex = x1; ey = y2 - (d - 2 * topL - rightL); }
+          ctx.beginPath(); ctx.arc(ex, ey, 3.5, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      // Battery
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(x1 - 22, midY - 26, 44, 52);
+      ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x1 - 14, midY - 10); ctx.lineTo(x1 + 14, midY - 10);
+      ctx.moveTo(x1 - 8, midY + 10);  ctx.lineTo(x1 + 8, midY + 10);
+      ctx.stroke();
+      ctx.fillStyle = '#93c5fd'; ctx.font = 'bold 12px Inter, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(state.phys.u.toFixed(1) + ' В', x1, midY + 34);
+
+      // Resistor
+      ctx.fillStyle = '#1e293b'; ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 2.5;
+      ctx.fillRect(midX - 42, y1 - 14, 84, 28); ctx.strokeRect(midX - 42, y1 - 14, 84, 28);
+      ctx.fillStyle = '#fed7aa'; ctx.fillText('R = ' + state.phys.r + ' Ом', midX, y1 + 4);
+
+      // Bulb
+      const glow = state.phys.closed ? Math.min(1, (state.phys.u * current) / 8) : 0;
+      if (glow > 0) {
+        const grad = ctx.createRadialGradient(x2, midY, 4, x2, midY, 34 + glow * 26);
+        grad.addColorStop(0, `rgba(253, 224, 71, ${0.85 * glow})`);
+        grad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(x2, midY, 55, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = glow > 0.05 ? `rgba(254, 240, 138, ${0.3 + 0.7 * glow})` : '#1e293b';
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(x2, midY, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      // Ammeter
+      ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#34d399'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(midX, y2, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#6ee7b7'; ctx.font = 'bold 11px Inter, sans-serif';
+      ctx.fillText(current.toFixed(2) + 'A', midX, y2 + 4);
+    }
+
+    // ==================== ENGINE 2: CHEMISTRY ====================
+    function getChemState() {
+      const base = SOLUTIONS[state.chem.solution].basePh;
+      const shift = (state.chem.titration / 50) * 5.5;
+      const ph = Math.max(0.5, Math.min(13.8, base + shift));
+      const ind = state.chem.indicator;
+      let colorHex = '#ef4444', colorName = 'Қызыл';
+
+      if (ind === 'universal') {
+        if (ph < 3) { colorHex = '#ef4444'; colorName = 'Қызыл'; }
+        else if (ph < 5.5) { colorHex = '#f97316'; colorName = 'Қызғылт сары'; }
+        else if (ph < 6.5) { colorHex = '#eab308'; colorName = 'Сары'; }
+        else if (ph <= 7.6) { colorHex = '#22c55e'; colorName = 'Жасыл'; }
+        else if (ph < 10) { colorHex = '#06b6d4'; colorName = 'Көгілдір'; }
+        else { colorHex = '#7e22ce'; colorName = 'Күлгін'; }
+      } else if (ind === 'litmus') {
+        if (ph < 5.5) { colorHex = '#ef4444'; colorName = 'Қызыл'; }
+        else if (ph <= 8.0) { colorHex = '#a855f7'; colorName = 'Күлгін'; }
+        else { colorHex = '#2563eb'; colorName = 'Көк'; }
+      } else if (ind === 'phenol') {
+        if (ph < 8.2) { colorHex = '#cbd5e1'; colorName = 'Түссіз'; }
+        else { colorHex = '#ec4899'; colorName = 'Таңқурай түсті'; }
+      } else if (ind === 'methyl') {
+        if (ph < 3.5) { colorHex = '#ef4444'; colorName = 'Қызыл'; }
+        else if (ph < 4.5) { colorHex = '#f97316'; colorName = 'Қызғылт сары'; }
+        else { colorHex = '#facc15'; colorName = 'Сары'; }
+      }
+
+      let envText = 'Бейтарап орта', envClass = 'bg-emerald-100 text-emerald-700', eqText = 'H⁺ = OH⁻';
+      if (ph < 6.5) { envText = 'Қышқылдық орта'; envClass = 'bg-rose-100 text-rose-700'; eqText = 'H⁺ басым'; }
+      else if (ph > 7.5) { envText = 'Сілтілік орта'; envClass = 'bg-purple-100 text-purple-700'; eqText = 'OH⁻ басым'; }
+      return { ph, colorHex, colorName, envText, envClass, eqText };
+    }
+
+    function updateChemUI() {
+      const res = getChemState();
+      document.getElementById('chem-out-ph').textContent = res.ph.toFixed(1);
+      document.getElementById('chem-out-color').textContent = res.colorName;
+      document.getElementById('chem-out-eq').textContent = res.eqText;
+      document.getElementById('chem-liquid').setAttribute('fill', res.colorHex);
+      document.getElementById('chem-ph-marker').style.left = ((res.ph / 14) * 100).toFixed(1) + '%';
+      const badge = document.getElementById('chem-env-badge');
+      badge.textContent = res.envText;
+      badge.className = 'px-3 py-0.5 rounded-full text-xs font-bold ' + res.envClass;
+      const tVal = state.chem.titration;
+      document.getElementById('chem-titration-val').textContent = (tVal > 0 ? '+' : '') + tVal + ' мл';
+    }
+
+    // ==================== ENGINE 3: BIOLOGY ====================
+    const bubbles = [];
+    function getBioRate() {
+      const { light, co2, temp } = state.bio;
+      if (light === 0) return { rate: 0, limit: 'Жарық жоқ' };
+      const lightFactor = light / 100;
+      const co2Factor = Math.min(1, co2 / 0.08);
+      let tempFactor = temp <= 27 ? Math.max(0.1, (temp - 2) / 25) : Math.max(0.05, 1 - Math.pow((temp - 27) / 18, 2));
+      const minFactor = Math.min(lightFactor, co2Factor, tempFactor);
+      let limit = 'Теңгерімді';
+      if (temp > 37) limit = 'Денатурация (Ыстық)';
+      else if (lightFactor === minFactor && light < 50) limit = 'Жарық жеткіліксіз';
+      else if (co2Factor === minFactor && co2 < 0.04) limit = 'CO₂ жеткіліксіз';
+      else if (tempFactor === minFactor && temp < 15) limit = 'Суық орта';
+      return { rate: Math.round(65 * lightFactor * co2Factor * tempFactor), limit };
+    }
+
+    function updateBioUI() {
+      document.getElementById('bio-light-val').textContent = state.bio.light + '%';
+      document.getElementById('bio-co2-val').textContent = state.bio.co2.toFixed(2) + '%';
+      document.getElementById('bio-temp-val').textContent = state.bio.temp + ' °C';
+      const { rate, limit } = getBioRate();
+      document.getElementById('bio-out-rate').textContent = rate;
+      document.getElementById('bio-out-limit').textContent = limit;
+      const badge = document.getElementById('bio-status-badge');
+      badge.textContent = rate === 0 ? 'Тоқтады' : (rate < 18 ? 'Баяу' : 'Белсенді');
+      badge.className = 'px-3 py-0.5 rounded-full text-xs font-bold ' + (rate === 0 ? 'bg-slate-200 text-slate-700' : (rate < 18 ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'));
+    }
+
+    function drawBioCanvas() {
+      const lab = getActiveLab();
+      if (state.activeTab !== 'lab' || lab.engine !== 'bio') return;
+      const canvas = document.getElementById('bio-canvas');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      if (!w || !h) return;
+
+      ctx.clearRect(0, 0, w, h);
+      const lightAlpha = state.bio.light / 100;
+      if (lightAlpha > 0) {
+        const grad = ctx.createRadialGradient(55, 35, 5, 110, 100, w * 0.7);
+        grad.addColorStop(0, `rgba(254, 240, 138, ${0.45 * lightAlpha})`);
+        grad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+        ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+      }
+      ctx.fillStyle = lightAlpha > 0 ? '#facc15' : '#475569';
+      ctx.beginPath(); ctx.arc(48, 36, 14, 0, Math.PI * 2); ctx.fill();
+
+      const bx = w * 0.3, bw = w * 0.4, by = 45, bh = h - 65;
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.18)'; ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 3;
+      ctx.fillRect(bx, by + 18, bw, bh - 18); ctx.strokeRect(bx, by, bw, bh);
+
+      const cx = bx + bw / 2, bottomY = by + bh - 8;
+      ctx.strokeStyle = '#10b981'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(cx, bottomY); ctx.lineTo(cx, bottomY - 90); ctx.stroke();
+      ctx.fillStyle = '#34d399';
+      for (let i = 0; i < 6; i++) {
+        const ly = bottomY - 18 - i * 13;
+        ctx.beginPath();
+        ctx.ellipse(cx - 12, ly, 12, 4, -0.3, 0, Math.PI * 2);
+        ctx.ellipse(cx + 12, ly, 12, 4, 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const { rate } = getBioRate();
+      if (rate > 0 && Math.random() < rate / 180) {
+        bubbles.push({ x: cx + (Math.random() - 0.5) * 18, y: bottomY - 70 - Math.random() * 20, r: 2.5 + Math.random() * 2.5, vy: 0.9 + Math.random() });
+      }
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
+      for (let i = bubbles.length - 1; i >= 0; i--) {
+        const b = bubbles[i]; b.y -= b.vy;
+        ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+        if (b.y < by + 20) bubbles.splice(i, 1);
+      }
+    }
+
+    // ==================== ENGINE 4: MECHANICS ====================
+    let mechAngle = 0;
+    function configureMechEngine(mode) {
+      const p1 = document.getElementById('mech-p1');
+      const p2 = document.getElementById('mech-p2');
+      if (mode === 'spring') {
+        document.getElementById('mech-mode-badge').textContent = 'Серіппе (Гук заңы)';
+        document.getElementById('mech-p1-lbl').textContent = 'Жүк массасы (m)';
+        p1.min = 1; p1.max = 10; p1.step = 0.5; p1.value = 3; state.mech.p1 = 3;
+        document.getElementById('mech-p2-lbl').textContent = 'Серіппе қатаңдығы (k)';
+        p2.min = 50; p2.max = 300; p2.step = 25; p2.value = 150; state.mech.p2 = 150;
+        document.getElementById('mech-lbl-1').textContent = 'Ауырлық күші (F)';
+        document.getElementById('mech-lbl-2').textContent = 'Ұзару (Δx)';
+        document.getElementById('mech-formula').textContent = 'F = k · Δx';
+      } else if (mode === 'pendulum') {
+        document.getElementById('mech-mode-badge').textContent = 'Маятник';
+        document.getElementById('mech-p1-lbl').textContent = 'Жүк массасы (m)';
+        p1.min = 0.5; p1.max = 5; p1.step = 0.5; p1.value = 1.5; state.mech.p1 = 1.5;
+        document.getElementById('mech-p2-lbl').textContent = 'Жіп ұзындығы (L, см)';
+        p2.min = 20; p2.max = 200; p2.step = 10; p2.value = 100; state.mech.p2 = 100;
+        document.getElementById('mech-lbl-1').textContent = 'Период (T)';
+        document.getElementById('mech-lbl-2').textContent = 'Жиілік (ν)';
+        document.getElementById('mech-formula').textContent = 'T = 2π√(L/g)';
+      } else {
+        document.getElementById('mech-mode-badge').textContent = 'Тығыздық';
+        document.getElementById('mech-p1-lbl').textContent = 'Дене массасы (m, г)';
+        p1.min = 100; p1.max = 1000; p1.step = 50; p1.value = 400; state.mech.p1 = 400;
+        document.getElementById('mech-p2-lbl').textContent = 'Көлемі (V, см³)';
+        p2.min = 50; p2.max = 500; p2.step = 25; p2.value = 200; state.mech.p2 = 200;
+        document.getElementById('mech-lbl-1').textContent = 'Тығыздық (ρ)';
+        document.getElementById('mech-lbl-2').textContent = 'Суда күйі';
+        document.getElementById('mech-formula').textContent = 'ρ = m / V';
+      }
+      updateMechUI();
+    }
+
+    function updateMechUI() {
+      const lab = getActiveLab();
+      const mode = lab.mechMode || 'spring';
+      const { p1, p2 } = state.mech;
+      if (mode === 'spring') {
+        document.getElementById('mech-p1-val').textContent = p1 + ' кг';
+        document.getElementById('mech-p2-val').textContent = p2 + ' Н/м';
+        const f = p1 * 9.8;
+        const dx = f / p2;
+        document.getElementById('mech-out-1').textContent = f.toFixed(1) + ' Н';
+        document.getElementById('mech-out-2').textContent = (dx * 100).toFixed(1) + ' см';
+      } else if (mode === 'pendulum') {
+        document.getElementById('mech-p1-val').textContent = p1 + ' кг';
+        document.getElementById('mech-p2-val').textContent = p2 + ' см';
+        const L = p2 / 100;
+        const T = 2 * Math.PI * Math.sqrt(L / 9.81);
+        document.getElementById('mech-out-1').textContent = T.toFixed(2) + ' с';
+        document.getElementById('mech-out-2').textContent = (1 / T).toFixed(2) + ' Гц';
+      } else {
+        document.getElementById('mech-p1-val').textContent = p1 + ' г';
+        document.getElementById('mech-p2-val').textContent = p2 + ' см³';
+        const rho = p1 / p2;
+        document.getElementById('mech-out-1').textContent = rho.toFixed(2) + ' г/см³';
+        document.getElementById('mech-out-2').textContent = rho > 1 ? 'Батады' : 'Қалқиды';
+      }
+    }
+
+    function drawMechCanvas() {
+      const lab = getActiveLab();
+      if (state.activeTab !== 'lab' || lab.engine !== 'mech') return;
+      const canvas = document.getElementById('mech-canvas');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      if (!w || !h) return;
+      ctx.clearRect(0, 0, w, h);
+
+      const mode = lab.mechMode || 'spring';
+      const cx = w / 2;
+
+      // Support beam
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(cx - 80, 18, 160, 10);
+
+      if (mode === 'spring') {
+        const stretch = Math.min(130, ((state.mech.p1 * 9.8) / state.mech.p2) * 160);
+        const startY = 28, endY = 95 + stretch;
+        ctx.strokeStyle = '#93c5fd'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(cx, startY);
+        const coils = 10;
+        for (let i = 1; i <= coils; i++) {
+          const y = startY + ((endY - startY) * i) / coils;
+          const x = cx + (i % 2 === 0 ? -14 : 14);
+          ctx.lineTo(i === coils ? cx : x, y);
+        }
+        ctx.stroke();
+
+        // Weight block
+        const size = 28 + state.mech.p1 * 2;
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(cx - size / 2, endY, size, size);
+        ctx.fillStyle = '#0f172a'; ctx.font = 'bold 11px Inter, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(state.mech.p1 + ' кг', cx, endY + size / 2 + 4);
+      } else if (mode === 'pendulum') {
+        const lenPx = 70 + (state.mech.p2 / 200) * 115;
+        const speed = 0.05 / Math.sqrt(state.mech.p2 / 100);
+        mechAngle += speed;
+        const theta = Math.sin(mechAngle) * 0.45;
+        const bx = cx + Math.sin(theta) * lenPx;
+        const by = 28 + Math.cos(theta) * lenPx;
+
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(cx, 28); ctx.lineTo(bx, by); ctx.stroke();
+
+        const r = 14 + state.mech.p1 * 2.2;
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.fill();
+      } else {
+        // Density tank
+        const rho = state.mech.p1 / state.mech.p2;
+        const bx = w * 0.25, bw = w * 0.5, by = 55, bh = h - 75;
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 3;
+        ctx.fillRect(bx, by + 20, bw, bh - 20);
+        ctx.strokeRect(bx, by, bw, bh);
+
+        const blockSize = 36 + (state.mech.p2 / 500) * 24;
+        const targetY = rho > 1 ? (by + bh - blockSize - 4) : (by + 20 - blockSize * (1 - rho));
+        ctx.fillStyle = rho > 1 ? '#ef4444' : '#10b981';
+        ctx.fillRect(cx - blockSize / 2, targetY, blockSize, blockSize);
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px Inter, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(rho.toFixed(2), cx, targetY + blockSize / 2 + 4);
+      }
+    }
+
+    // ==================== ENGINE 5: THERMO & PARTICLES ====================
+    const particles = [];
+    function initParticles() {
+      if (particles.length) return;
+      for (let i = 0; i < 36; i++) {
+        particles.push({
+          x: 80 + Math.random() * 200,
+          y: 60 + Math.random() * 140,
+          vx: (Math.random() - 0.5) * 3,
+          vy: (Math.random() - 0.5) * 3
+        });
+      }
+    }
+
+    function updateThermoUI() {
+      const { temp, vol } = state.thermo;
+      document.getElementById('thermo-temp-val').textContent = temp + ' °C';
+      document.getElementById('thermo-vol-val').textContent = vol + '%';
+      document.getElementById('thermo-out-t').textContent = temp + ' °C';
+
+      const T_kelvin = temp + 273.15;
+      const pressure = Math.round((T_kelvin / 298.15) * (60 / vol) * 101);
+      document.getElementById('thermo-out-2').textContent = pressure + ' кПа';
+
+      let phase = 'Сұйық', cls = 'bg-sky-100 text-sky-800';
+      if (temp <= 0) { phase = 'Қатты (Мұз)'; cls = 'bg-indigo-100 text-indigo-800'; }
+      else if (temp >= 100) { phase = 'Газ (Бу)'; cls = 'bg-rose-100 text-rose-800'; }
+      document.getElementById('thermo-out-phase').textContent = phase;
+      const badge = document.getElementById('thermo-state-badge');
+      badge.textContent = phase;
+      badge.className = 'px-3 py-0.5 rounded-full text-xs font-bold ' + cls;
+    }
+
+    function drawThermoCanvas() {
+      const lab = getActiveLab();
+      if (state.activeTab !== 'lab' || lab.engine !== 'thermo') return;
+      const canvas = document.getElementById('thermo-canvas');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      if (!w || !h) return;
+      ctx.clearRect(0, 0, w, h);
+
+      const boxW = (w * 0.72) * (state.thermo.vol / 100);
+      const boxH = h - 60;
+      const bx = (w - boxW) / 2, by = 30;
+
+      ctx.strokeStyle = '#64748b'; ctx.lineWidth = 3;
+      ctx.fillStyle = state.thermo.temp <= 0 ? 'rgba(99,102,241,0.12)' : (state.thermo.temp >= 100 ? 'rgba(244,63,94,0.12)' : 'rgba(56,189,248,0.12)');
+      ctx.fillRect(bx, by, boxW, boxH);
+      ctx.strokeRect(bx, by, boxW, boxH);
+
+      const speedScale = Math.max(0.15, (state.thermo.temp + 30) / 55);
+      ctx.fillStyle = state.thermo.temp <= 0 ? '#818cf8' : (state.thermo.temp >= 100 ? '#fb7185' : '#38bdf8');
+      particles.forEach(p => {
+        p.x += p.vx * speedScale;
+        p.y += p.vy * speedScale;
+        if (p.x < bx + 6) { p.x = bx + 6; p.vx = Math.abs(p.vx); }
+        if (p.x > bx + boxW - 6) { p.x = bx + boxW - 6; p.vx = -Math.abs(p.vx); }
+        if (p.y < by + 6) { p.y = by + 6; p.vy = Math.abs(p.vy); }
+        if (p.y > by + boxH - 6) { p.y = by + boxH - 6; p.vy = -Math.abs(p.vy); }
+        ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+
+    // ==================== JOURNAL & QUIZ ====================
+    let journalChartInstance = null;
+
+    function recordCurrentLab() {
+      const lab = getActiveLab();
+      let params = '', result = '', physPoint = null;
+      if (lab.engine === 'circuit') {
+        const i = state.phys.closed ? (state.phys.u / state.phys.r) : 0;
+        const p = state.phys.closed ? (state.phys.u * i) : 0;
+        params = `${lab.title}: U=${state.phys.u.toFixed(1)} В, R=${state.phys.r} Ом`;
+        result = `I=${i.toFixed(2)} А, P=${p.toFixed(2)} Вт`;
+        physPoint = { u: state.phys.u, i: parseFloat(i.toFixed(2)) };
+      } else if (lab.engine === 'chem') {
+        const res = getChemState();
+        params = `${lab.title}: ${SOLUTIONS[state.chem.solution].name}`;
+        result = `pH ${res.ph.toFixed(1)} (${res.colorName})`;
+      } else if (lab.engine === 'bio') {
+        const { rate, limit } = getBioRate();
+        params = `${lab.title}: Жарық ${state.bio.light}%, ${state.bio.temp}°C`;
+        result = `${rate} көпіршік/мин (${limit})`;
+      } else if (lab.engine === 'mech') {
+        params = `${lab.title}`;
+        result = `${document.getElementById('mech-out-1').textContent} | ${document.getElementById('mech-out-2').textContent}`;
+      } else {
+        params = `${lab.title}: T=${state.thermo.temp}°C, V=${state.thermo.vol}%`;
+        result = `${document.getElementById('thermo-out-2').textContent} (${document.getElementById('thermo-out-phase').textContent})`;
+      }
+
+      state.journal.push({
+        grade: `${state.grade}-сынып (${lab.subj})`,
+        params,
+        result,
+        physPoint
+      });
+      renderJournalTable();
+      document.getElementById('journal-badge').textContent = state.journal.length;
+      showToast('Өлшем журналға жазылды');
+    }
+
+    function renderJournalTable() {
+      const tbody = document.getElementById('journal-tbody');
+      if (!state.journal.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="py-8 text-center text-slate-400 text-xs">Әзірге өлшем жазылмады. Зертхана бөлімінен «Нәтижені журналға жазу» батырмасын басыңыз.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = state.journal.map((row, idx) => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 pr-3 font-semibold text-slate-500">${idx + 1}</td>
+          <td class="py-2.5 pr-3 font-bold text-slate-800">${row.grade}</td>
+          <td class="py-2.5 pr-3 text-slate-600">${row.params}</td>
+          <td class="py-2.5 font-semibold text-blue-700">${row.result}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderJournalChart() {
+      const ctx = document.getElementById('journal-chart');
+      if (!ctx) return;
+      const physPoints = state.journal.filter(r => r.physPoint).map(r => ({ x: r.physPoint.u, y: r.physPoint.i })).sort((a, b) => a.x - b.x);
+      if (journalChartInstance) journalChartInstance.destroy();
+      journalChartInstance = new Chart(ctx, {
+        type: 'scatter',
+        data: {
+          datasets: [{
+            label: 'Ток күші I (А) — Кернеу U (В)',
+            data: physPoints.length ? physPoints : [{ x: 3, y: 0.15 }, { x: 6, y: 0.3 }, { x: 9, y: 0.45 }],
+            backgroundColor: '#2563eb', borderColor: '#2563eb', showLine: true, tension: 0.1, pointRadius: 5
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          scales: { x: { title: { display: true, text: 'Кернеу U (В)' }, min: 0 }, y: { title: { display: true, text: 'Ток күші I (А)' }, min: 0 } }
+        }
+      });
+    }
+
+    function renderQuiz() {
+      const container = document.getElementById('quiz-container');
+      container.innerHTML = QUIZ_DATA.map((item, qIdx) => {
+        const chosen = state.quizAnswers[item.id];
+        return `
+          <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 flex flex-col justify-between space-y-3">
+            <div class="text-xs sm:text-sm font-bold text-slate-800">${qIdx + 1}. ${item.q}</div>
+            <div class="space-y-1.5">
+              ${item.opts.map((opt, oIdx) => {
+                let cls = 'bg-white border-slate-200 text-slate-700 hover:border-blue-400';
+                if (chosen !== undefined) {
+                  if (oIdx === item.correct) cls = 'bg-emerald-50 border-emerald-500 text-emerald-800 font-semibold';
+                  else if (oIdx === chosen) cls = 'bg-rose-50 border-rose-500 text-rose-800';
+                }
+                return `<button data-qid="${item.id}" data-oidx="${oIdx}" class="quiz-opt-btn w-full text-left px-3 py-2 rounded-lg border text-xs transition ${cls}">${opt}</button>`;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+      const score = QUIZ_DATA.reduce((acc, q) => acc + (state.quizAnswers[q.id] === q.correct ? 1 : 0), 0);
+      document.getElementById('quiz-score-badge').textContent = `Ұпай: ${score} / ${QUIZ_DATA.length}`;
+    }
+
+    // ==================== EVENT LISTENERS ====================
+    document.getElementById('nav-lab').addEventListener('click', () => switchTab('lab'));
+    document.getElementById('nav-journal').addEventListener('click', () => switchTab('journal'));
+
+    document.getElementById('lab-list').addEventListener('click', e => {
+      const btn = e.target.closest('.lab-select-btn');
+      if (!btn) return;
+      state.activeLabId = btn.dataset.labid;
+      renderLabList();
+      loadActiveLab();
+    });
+
+    document.getElementById('record-active-btn').addEventListener('click', recordCurrentLab);
+
+    // Circuit
+    document.getElementById('phys-u').addEventListener('input', e => { state.phys.u = parseFloat(e.target.value); updatePhysicsUI(); });
+    document.getElementById('phys-r').addEventListener('input', e => { state.phys.r = parseInt(e.target.value, 10); updatePhysicsUI(); });
+    document.getElementById('phys-switch-btn').addEventListener('click', () => { state.phys.closed = !state.phys.closed; updatePhysicsUI(); });
+
+    // Chem
+    document.getElementById('chem-solution').addEventListener('change', e => { state.chem.solution = e.target.value; updateChemUI(); });
+    document.getElementById('chem-indicator').addEventListener('change', e => { state.chem.indicator = e.target.value; updateChemUI(); });
+    document.getElementById('chem-titration').addEventListener('input', e => { state.chem.titration = parseInt(e.target.value, 10); updateChemUI(); });
+    document.getElementById('chem-drop-btn').addEventListener('click', () => {
+      const drop = document.getElementById('chem-drop');
+      drop.style.backgroundColor = getChemState().colorHex;
+      drop.classList.remove('drop-anim'); void drop.offsetWidth; drop.classList.add('drop-anim');
+      updateChemUI();
+    });
+
+    // Bio
+    document.getElementById('bio-light').addEventListener('input', e => { state.bio.light = parseInt(e.target.value, 10); updateBioUI(); });
+    document.getElementById('bio-co2').addEventListener('input', e => { state.bio.co2 = parseFloat(e.target.value); updateBioUI(); });
+    document.getElementById('bio-temp').addEventListener('input', e => { state.bio.temp = parseInt(e.target.value, 10); updateBioUI(); });
+
+    // Mech
+    document.getElementById('mech-p1').addEventListener('input', e => { state.mech.p1 = parseFloat(e.target.value); updateMechUI(); });
+    document.getElementById('mech-p2').addEventListener('input', e => { state.mech.p2 = parseFloat(e.target.value); updateMechUI(); });
+
+    // Thermo
+    document.getElementById('thermo-temp').addEventListener('input', e => { state.thermo.temp = parseInt(e.target.value, 10); updateThermoUI(); });
+    document.getElementById('thermo-vol').addEventListener('input', e => { state.thermo.vol = parseInt(e.target.value, 10); updateThermoUI(); });
+
+    // Journal & Quiz
+    document.getElementById('clear-journal-btn').addEventListener('click', () => {
+      state.journal = []; renderJournalTable(); renderJournalChart();
+      document.getElementById('journal-badge').textContent = '0';
+      showToast('Журнал тазартылды');
+    });
+    document.getElementById('export-csv-btn').addEventListener('click', () => {
+      if (!state.journal.length) { showToast('Алдымен кемінде 1 өлшем жазыңыз'); return; }
+      const csvRows = ['"№","Сынып / Пән","Жұмыс","Нәтиже"'];
+      state.journal.forEach((r, idx) => csvRows.push(`"${idx + 1}","${r.grade}","${r.params}","${r.result}"`));
+      const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'labsim_journal.csv'; a.click();
+      URL.revokeObjectURL(url);
+    });
+    document.getElementById('quiz-container').addEventListener('click', e => {
+      const btn = e.target.closest('.quiz-opt-btn');
+      if (!btn) return;
+      state.quizAnswers[btn.dataset.qid] = parseInt(btn.dataset.oidx, 10);
+      renderQuiz();
+    });
+
+    function animate() {
+      drawPhysicsCanvas();
+      drawBioCanvas();
+      drawMechCanvas();
+      drawThermoCanvas();
+      requestAnimationFrame(animate);
+    }
+
+    window.addEventListener('resize', resizeAllCanvases);
+    window.addEventListener('load', () => {
+      if (window.lucide) lucide.createIcons();
+      renderGradeBar();
+      renderLabList();
+      loadActiveLab();
+      renderQuiz();
+      animate();
+    });
+  </script>
+</body>
+</html>
